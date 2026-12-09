@@ -25,6 +25,7 @@ export mmasyntax_REPL, mathics_REPL, mathics_read_evaluate_single_line, symata_e
 include("version.jl")
 include("mathics.jl")
 include("translate.jl")
+include("repl.jl")
 
 function __init__()
     init_mathics()
