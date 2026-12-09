@@ -59,7 +59,8 @@ Findings:
 2. **Ctrl-C** (Section 10):
    - At the Mma prompt, Ctrl-C discards the line, but only when you press Enter.
    - Five quick Ctrl-C at a prompt crash Julia.
-   - In the Mathics shell, Ctrl-C has no immediate effect.
+   - In the Mathics shell, Ctrl-C has no immediate effect. Since the shell loop moved to Julia
+     (below), an interrupt is reported after the input during which it happened.
 3. **Python environment.** `JULIA_CONDAPKG_BACKEND=Null` with `JULIA_PYTHONCALL_EXE` pointing to a
    venv makes PythonCall use that venv, so Mathics3 must be installed there
    (`python -m pip install Mathics3 packaging`). Otherwise `using SymataSyntax` fails, with a
@@ -75,9 +76,20 @@ Decisions (Section 11): I followed the recommended choices for 1–5:
 - 1: the change is stashed, not discarded.
 - 4: I kept Python readline for Phase 1. After the Ctrl-C tests, I recommend the Julia REPL mode
   (Section 10).
-- 5: the license field is GPL-3.0-or-later.
+- 5: at first I set the license field to GPL-3.0-or-later. You then chose MIT (below).
 
 Decisions 6–8 are still open.
+
+**After Phase 1 (2026-12-08): MIT license.** You prefer the MIT license, as for Symata.
+
+- The old `pysrc/symatapy.py` contained code adapted from Mathics' terminal shell, which is
+  GPL-3.0-or-later. That was the only obstacle. I replaced the file with new, smaller code:
+  - `PromptFeeder` reads the terminal;
+  - `MessageCollector` keeps the messages.
+- The Mathics shell's loop is now in Julia (`mathics_repl_step`), like the Mma shell's.
+- `LICENSE.md` and Project.toml now say MIT. `LICENSE.md` notes that versions before 0.6.0 were
+  GPL, and that Mathics3 is a GPL dependency installed separately.
+- Tests: 65 pass.
 
 ## Summary
 
@@ -482,14 +494,15 @@ Rewrite the installation and status sections, and fix the rest:
 - Lines 116–118 (a research notebook, optimizing Symata) are about Symata and date from 2016. Drop
   them.
 - Add a short "From Julia" section (`mmasyntax_REPL()`, `mathics_REPL()`,
-  `symata_expr_to_mma_string`), and a note on the license (GPL, because of the Mathics code).
+  `symata_expr_to_mma_string`), and a note on the license.
 
 ### 7.2 License
 
-- `LICENSE.md`: "GNU Public License" → "GNU General Public License"; years → 2016–2026.
-- Project.toml's `license = "MIT"` contradicts LICENSE.md. `pysrc/symatapy.py` is derived from
-  Mathics (GPL-3.0-or-later), so the field should be `GPL-3.0-or-later`. Symata (MIT) is not
-  affected, because it does not depend on SymataSyntax.
+- Done after Phase 1: SymataSyntax is now MIT (see the status at the top).
+  - The Python code derived from Mathics was replaced, so nothing in the package is derived from
+    GPL code.
+  - Mathics3 itself stays GPL-3.0-or-later. Users install it separately (CondaPkg or pip), and
+    SymataSyntax does not distribute it.
 
 ### 7.3 Package files
 
@@ -575,8 +588,9 @@ I expect these; confirm each by testing.
   - Mma shell, at the prompt, five quick Ctrl-C: Julia prints "WARNING: Force throwing a SIGINT"
     and throws from inside Python's readline. Python then segfaults in `PyObject_Malloc`, and the
     Julia session dies.
-  - Mathics shell: the whole loop runs in Python, so Ctrl-C at the prompt or during a computation
-    has no visible effect.
+  - Mathics shell (as tested, when its loop still ran in Python): Ctrl-C at the prompt or during a
+    computation had no visible effect. The loop now runs in Julia, so a pending interrupt is
+    reported after each input. A Mathics3 computation still cannot be interrupted.
     - A burst of Ctrl-C during a computation force-threw `InterruptException` out of the Python
       call, which left the shell. Python still worked afterwards, but its state is not guaranteed.
     - In another run, an `InterruptException` without the force warning ended the shell during a
@@ -610,7 +624,7 @@ I expect these; confirm each by testing.
    prints wrong results.)
 4. Keep the Python readline shells for Phase 1 and decide on a Julia REPL mode after testing Ctrl-C
    (recommended), or build the Julia REPL mode now?
-5. Set the license field to GPL-3.0-or-later, matching LICENSE.md and Mathics?
+5. ~~Set the license field to GPL-3.0-or-later, matching LICENSE.md and Mathics?~~ Decided: MIT.
 6. Release as 0.6.0? Register in General, in LapeyreRegistry, or not at all?
 7. Change Symata's loader as in Phase 2 (`Base.require` by UUID), and make a Symata release for it?
 8. ASCII or Unicode operators in output?
