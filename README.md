@@ -44,11 +44,19 @@ python -m pip install Mathics3 packaging
 
 ## Use from Symata
 
-Load both packages. Then type `=` at the `julia>` prompt to enter Symata mode.
+**Load SymataSyntax yourself, before using it from Symata.** With Symata 0.6, `MmaSyntax()`,
+`GetMma()` and `Mathics()` cannot load it for you.
 
 ```julia
 julia> using Symata, SymataSyntax
 ```
+
+Then type `=` at the `julia>` prompt to enter Symata mode.
+
+If you call `MmaSyntax()` without loading SymataSyntax, Symata prints a warning, "Unable to load
+'SymataSyntax'", and an error, "Cannot load (`using/import`) module SymataSyntax into module
+Symata". Then run `using SymataSyntax` at the `julia>` prompt and try again. There is no need to
+restart Julia.
 
 ### Mathematica-syntax mode
 
@@ -112,6 +120,8 @@ julia> mathics_read_evaluate_single_line("Integrate[Sin[x]^2, x]")
 
 ## Known problems
 
+- With Symata 0.6, you must run `using SymataSyntax` before `MmaSyntax()`, `GetMma()` or
+  `Mathics()` (see above).
 - Press `ctrl-c` only once at a prompt. It takes effect when you press Enter: the line is
   discarded. Pressing `ctrl-c` several times quickly can crash Julia.
 - A computation in the Mathics3 shell cannot be interrupted.
@@ -122,7 +132,7 @@ julia> mathics_read_evaluate_single_line("Integrate[Sin[x]^2, x]")
 - Mathematica syntax in Jupyter does not work yet.
 - `VersionInfo()` in Symata cannot show the version of Mathics3.
 
-The last three need changes in Symata, described in [symata-changes.md](symata-changes.md).
+The first and the last three need changes in Symata, described in [symata-changes.md](symata-changes.md).
 [plan.md](plan.md) records the state of development and the plans: next, a parser written in
 Julia, so that the large Mathics3 package becomes optional.
 
