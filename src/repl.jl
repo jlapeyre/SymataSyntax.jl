@@ -72,7 +72,8 @@ function mma_repl_step(repl::MathicsREPL, feeder::Py; io::IO=stdout)
         parse_next(repl, feeder; io)
     catch e
         is_python_exception(e, :EOFError) && return :eof
-        is_interrupt(e) ? println(io, "\nInterrupted") : report_error(e)
+        # Julia delivers a ctrl-c pressed at the prompt only after Python returns the line.
+        is_interrupt(e) ? println(io, "Interrupted: the input was discarded") : report_error(e)
         return :continue
     finally
         is_shell && feeder.reset_lineno()
