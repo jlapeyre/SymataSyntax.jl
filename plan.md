@@ -460,6 +460,9 @@ These go in `../Symata`, on a branch, followed by a Symata release (0.6.1 or 0.7
 
 ### 7.1 README
 
+Done after Phase 1: I rewrote the README for 0.6 (status, installation, use, known problems,
+license). When CI exists, add its badge. The notes below describe the old README.
+
 Rewrite the installation and status sections, and fix the rest:
 
 - Lines 5–9: commented-out Travis, Coveralls and Codecov badges, all with http links (and Travis
@@ -538,7 +541,11 @@ I expect these; confirm each by testing.
 - `?Sym` parses to `Information[...]`. Map it to Symata's help.
 - Output: Mathics' OutputForm uses Unicode (`x ⇾ 1`). Decide whether you want ASCII (`->`), and
   find how to get it (for example through `$CharacterEncoding`; this needs checking).
-- Strings print without quotes, as in Mathematica's OutputForm. Check that this is what you want.
+- Strings print without quotes in the Mma shell, as in Mathematica's OutputForm. The Mathics shell
+  prints them with quotes, as Mathics3's own shell does. Decide which you want, and make the two
+  shells agree.
+- `Series[Exp[x], {x, 0, 3}]` prints `1 + x + x ^ 2 / 2 + Order[x ^ 3, {x, 0}]`: Symata's
+  result holds SymPy's order term, not a `SeriesData`.
 - TAB completion in the Mma shell offers Mathics' names. Make it offer Symata's.
 - The Mma shell keeps no history file. (Mathics' own shell uses `~/.config/Mathics3/history`.)
 - Ctrl-C (see Section 10).
