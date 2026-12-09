@@ -1,127 +1,146 @@
 # SymataSyntax
 
-Mathematica syntax for Symata
+Mathematica syntax for [Symata](https://github.com/jlapeyre/Symata.jl).
 
-<!-- [![Build Status](https://travis-ci.org/jlapeyre/SymataSyntax.jl.svg?branch=master)](https://travis-ci.org/jlapeyre/SymataSyntax.jl) -->
+SymataSyntax lets you type input and read output in Mathematica syntax, while
+[Symata](https://github.com/jlapeyre/Symata.jl) does all the evaluation. It uses the Python package
+[Mathics3](https://mathics.org) to parse the input and to format the output.
 
-<!-- [![Coverage Status](https://coveralls.io/repos/jlapeyre/SymataSyntax.jl/badge.svg?branch=master&service=github)](https://coveralls.io/github/jlapeyre/SymataSyntax.jl?branch=master) -->
+It provides:
 
-<!-- [![codecov.io](http://codecov.io/github/jlapeyre/SymataSyntax.jl/coverage.svg?branch=master)](http://codecov.io/github/jlapeyre/SymataSyntax.jl?branch=master) -->
+- a Mathematica-syntax shell, which shares its state with Symata;
+- reading and evaluating Mathematica-syntax files;
+- a Mathics3 shell, in which Mathics3 itself evaluates, independently of Symata.
 
-This version of `SymataSyntax` is for Juilia `v.0.7`. In order to use `SymataSyntax` you must add
-a dependency on `SymataSyntax` to the `REQUIRE` file of `Symata`. This is not done by default to
-avoid adding burdensome dependencies to `Symata`. This should not be necessary by Julia v1.0,
-and hopefully sooner.
+SymataSyntax and Symata are unrelated to Mathematica and the Wolfram Language. They are not
+supported by Wolfram Research in any way. Only the syntax is shared.
 
-`SymataSyntax` tagged with v0.4.0  is the last version that supports Julia v0.6.
+## Status
 
-This package provides Mathematica syntax for [`Symata`](https://github.com/jlapeyre/Symata.jl). This package is unrelated to and independent of
-Mathematica and Wolfram language software from WRI. `SymataSyntax` uses the python package [mathics](http://www.mathics.org) for parsing and
-formatting.
+Version 0.6.0 is in development. It works with Julia 1.10 and later, Symata 0.6, and Mathics3
+10. The functions below work from Julia.
 
-This module provides a shell within the symata shell that reads and prints in Mathematica syntax. It also supports Jupyter. It also supports
-reading from a file. It also provides a shell to interact directly with the running `mathics` process. You can enter and leave the alternative
-syntax and mathics shells repeatedly during a symata session.
+The Symata commands `MmaSyntax()`, `GetMma()` and `Mathics()` do not work yet: Symata 0.6.0
+cannot load SymataSyntax. The Mathematica-syntax mode in Jupyter is also not working yet. See
+[plan.md](plan.md) for the state of the work.
 
-## Requirements
+## Installation
 
-`SymataSyntax` can be installed like this
-
-```julia
-julia> Pkg.clone("https://github.com/jlapeyre/SymataSyntax.jl")
-```
-
-`SymataSyntax` requires a development version of `Symata.jl`. You can install and switch to the development version like this
+SymataSyntax is not registered. Install it, and Symata, like this:
 
 ```julia
+julia> import Pkg
+
 julia> Pkg.add("Symata")
-julia> Pkg.checkout("Symata")
+
+julia> Pkg.add(url="https://github.com/jlapeyre/SymataSyntax.jl")
 ```
 
-See the [`Symata` page](https://github.com/jlapeyre/Symata.jl) for more details.
+SymataSyntax calls Python through [PythonCall](https://github.com/JuliaPy/PythonCall.jl), as
+Symata does. By default, the first `using SymataSyntax` installs Python, SymPy and Mathics3 in
+a private Conda environment, through [CondaPkg](https://github.com/JuliaPy/CondaPkg.jl). This is
+a large download: Mathics3 also brings NumPy, SciPy and other packages.
 
-`SymataSyntax`  requires the python package `mathics`.
-At the moment, mathics cannot be installed automatically via `Conda.jl`. mathics can be installed using `pip`.
-The recommended way to install `Symata` is using `Conda.jl`, which installs `python` and `sympy` in your collection of Julia packages in the `Conda` directory.
-The program `pip` will also be installed (at least on Linux). The location of the python binaries, `python`, `conda`, `pip`, etc can be found as follows
+If you use your own Python instead (by setting `JULIA_CONDAPKG_BACKEND=Null` and
+`JULIA_PYTHONCALL_EXE`), install Mathics3 into it:
+
+```
+python -m pip install Mathics3 packaging
+```
+
+## Use
+
+Load both packages:
+
 ```julia
-julia> Using Conda
-julia> Conda.bin_dir(Conda.ROOTENV)
-"/home/someuser/.julia/v0.6/Conda/deps/usr/bin"
+julia> using Symata, SymataSyntax
 ```
 
-In this case, `mathics` can by installed from a shell like this
+### The Mathematica-syntax shell
+
+`mmasyntax_REPL()` starts a shell that reads and prints Mathematica syntax. Symata evaluates
+the input, and its state is shared with Symata's own mode. Type `ctrl-d` to return to Julia.
 
 ```
-/home/someuser/.julia/v0.6/Conda/deps/usr/bin/pip install mathics
-```
+julia> mmasyntax_REPL()
+In[1]:= ex = Table[x^i, {i, 1, 5}]
+Out[1]= {x, x ^ 2, x ^ 3, x ^ 4, x ^ 5}
 
-Alternatively, you can use a system- or user installation of `mathics`.
+In[2]:= Integrate[Sin[x]^2, x]
+Out[2]= x / 2 - Cos[x] Sin[x] / 2
 
-## Using SymataSyntax
+In[3]:=                  (type ctrl-d here)
 
-### Mathematica-syntax mode
+julia>                   (type = to enter Symata mode)
 
-Use `SymataSyntax` from within `Symata`. The command 
-The command `MmaSyntax()` loads `SymataSyntax` and enters Mathematica-syntax mode.
-Return to the standard Symata-syntax mode by typing `ctrl-d`.
-The Symata command `MmaSyntax()` will try to load `SymataSyntax.jl`.
-
-```
-symata 1> Table(i^2, [i, 1, 10])
-Out(1) = [1,4,9,16,25,36,49,64,81,100]
-
-symata 2> MmaSyntax()
-In[2]:= ex = Table[x^i, {i,1,5}]
-Out[2]= {x, x ^ 2, x ^ 3, x ^ 4, x ^ 5}
-
-In[3]:=     # type ctrl-d to exit MmaSyntax mode
 symata 3> ex
 Out(3) = [x,x^2,x^3,x^4,x^5]
 ```
 
-In Jupyter, use `MmaSyntax(True)` and `MmaSyntax[False]` to enter and exit the mode.
+The shell has line editing, history, and completion of names with the TAB key. To continue an
+expression on the next line, leave it incomplete; an empty line ends the input. You can leave
+and enter the shell as often as you like.
 
-### Reading from a file
+### Files
 
-Read and evaluate Mathematica syntax expressions from a file with `GetMma`.
+`SymataSyntax.read_file` reads a file of Mathematica-syntax expressions and evaluates each one
+with Symata. It returns the value of the last expression.
 
 ```julia
-symata 1> GetMma("fname")
+julia> SymataSyntax.read_file("myfile.m")
 ```
 
-### Mathics mode
+### Translating expressions
 
-Enter the mathics REPL with the command `Mathics()`. Return to Symata by typing `ctrl-d`.
-At present, the Symata and mathics processes cannot communicate.
+`symata_expr_to_mma_string` formats a Symata expression in Mathematica syntax:
 
+```julia
+julia> symata_expr_to_mma_string(Symata.symparseeval("Integrate(x^2, x)"))
+"x ^ 3 / 3"
+```
 
-## Symata, sympy, mpmath, and mathics
+### The Mathics3 shell
 
-`SymataSyntax` and `Symata` rely on the following excellent software projects (in addition to Julia!).
+`mathics_REPL()` starts a Mathics3 shell. Here Mathics3 does the evaluation. It is independent of
+Symata: a variable set in one is not seen by the other. Type `ctrl-d`, `Quit[]` or `Exit[]` to
+return to Julia. The Mathics3 session keeps its definitions for the next `mathics_REPL()`.
 
-[Sympy](http://www.sympy.org/en/index.html) is an active python project that implements a very large number of algebraic-manipulation algorithms
-and other general-purpose symbolic mathematics functions.
+```
+julia> mathics_REPL()
+In[1]:= Integrate[Sin[x]^2, x]
+Out[1]= x / 2 - Sin[2 x] / 4
+```
 
-[mpmath](http://mpmath.org/) is a python library for arbitrary precision arithmetic. It implements a very large number of mathematical functions.
+`mathics_read_evaluate_single_line` evaluates one expression in the same Mathics3 session, and
+returns the result as a string:
 
-[mathics](http://www.mathics.org) is reimplementation of the Mathematica language in python. This is a volunteer, open-source project that
-is completely unrelated to Wolfram Mathematica software. Neither mathics nor Symata are supported in any way by the Wolfram company. mathics
-has implemented a very large part of the core of the language as well as many peripheral functions and packages. It reproduces the behavior very
-well and is very well documented. At present, mathics is more complete than
-Symata. However, mathics is rather slow in many cases, and is very slow in many cases. (The developers are working to improve performance).
-Symata is faster than mathics in all examples I have tried, and in some cases is much faster (by factors of perhaps of 5 to 1000). In general, the larger
-the expression, the larger the difference in performance.
+```julia
+julia> mathics_read_evaluate_single_line("Integrate[Sin[x]^2, x]")
+"x / 2 - Sin[2 x] / 4"
+```
 
-Symata is fast enough for practical applications. I will release a notebook used for research once the corresponding manuscript is submitted.
-There are many optimizations that can be made to Symata with varying amounts of effort. However, pieces of Symata are regularly redesigned,
-so optimizing is not a good use of resources at this point.
+## Known problems
 
-<!--  LocalWords:  SymataSyntax Mathematica Symata codecov io WRI jl
- -->
-<!--  LocalWords:  mathics julia Conda sympy conda dir ROOTENV ctrl
- -->
-<!--  LocalWords:  symata mpmath reimplementation Jupyter MmaSyntax
- -->
-<!--  LocalWords:  GetMma fname REPL
- -->
+- Press `ctrl-c` only once at a prompt. A single `ctrl-c` takes effect when you press Enter: the
+  line is discarded. Pressing `ctrl-c` several times in quick succession can crash Julia.
+- A computation in the Mathics3 shell cannot be interrupted.
+- Each `using SymataSyntax` prints a few lines about skipping precompilation. Symata 0.6.0 does
+  not allow packages that depend on it to be precompiled.
+- Output uses the Unicode characters of Mathics3 for some operators. For example, a rule prints as
+  `x ⇾ 1`.
+
+## Acknowledgments
+
+SymataSyntax and Symata rely on these projects:
+
+- [Mathics3](https://mathics.org), a free implementation of the Mathematica language in Python;
+- [SymPy](https://www.sympy.org), a Python library for symbolic mathematics;
+- [mpmath](https://mpmath.org), a Python library for arbitrary-precision arithmetic.
+
+## License
+
+SymataSyntax is licensed under the MIT license: see [LICENSE.md](LICENSE.md). Versions before
+0.6.0 were licensed under the GNU General Public License, version 3 or later.
+
+Mathics3 is licensed under the GNU General Public License, version 3 or later. It is not part of
+SymataSyntax: it is installed separately, by CondaPkg or by pip.
