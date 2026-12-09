@@ -10,7 +10,7 @@ __precompile__(false)
 Mathematica syntax for Symata. Input is parsed, and output formatted, by the Python
 package Mathics3; Symata does all evaluation.
 
-From Symata: `MmaSyntax()`, `GetMma(fname)`, `Mathics()`.
+From Symata, after `using SymataSyntax`: `MmaSyntax()`, `GetMma(fname)`, `Mathics()`.
 From Julia: [`mmasyntax_REPL`](@ref), [`mathics_REPL`](@ref),
 [`mathics_read_evaluate_single_line`](@ref), [`symata_expr_to_mma_string`](@ref).
 """
@@ -28,9 +28,11 @@ include("mathics.jl")
 include("translate.jl")
 include("repl.jl")
 include("files.jl")
+include("connect.jl")
 
 function __init__()
     init_mathics()
+    connect_to_symata()
 end
 
 end # module SymataSyntax

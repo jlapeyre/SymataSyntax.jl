@@ -132,6 +132,22 @@ end
     @test mathics_read_evaluate_single_line("msTestA") == "6"
 end
 
+@testset "Symata commands" begin
+    # connect_to_symata(), called when SymataSyntax is loaded, lets Symata find SymataSyntax.
+    @test isdefined(Symata, :SymataSyntax) && Symata.SymataSyntax === SymataSyntax
+    @test Symata.symatasyntax_inited === true
+    @test Symata._init_symatasyntax() === true
+    @test SymataSyntax.connect_to_symata()   # A second call does no harm.
+    sample = joinpath(testfiles, "sample.m")
+    @test Symata.symparseeval("GetMma($(repr(sample)))") == 9
+    out = mktemp() do path, io
+        redirect_stdout(() -> Symata.symparseeval("VersionInfo()"), io)
+        close(io)
+        read(path, String)
+    end
+    @test occursin(string(SymataSyntax.SYMATASYNTAX_VERSION), out)
+end
+
 @testset "Evaluate with Mathics3" begin
     @test mathics_read_evaluate_single_line("1 + 1") == "2"
     @test mathics_read_evaluate_single_line("Integrate[Sin[x]^2, x]") == "x / 2 - Sin[2 x] / 4"
