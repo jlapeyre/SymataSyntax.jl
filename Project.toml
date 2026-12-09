@@ -3,7 +3,7 @@ uuid = "ab9337c0-a3bb-11ea-0074-71f06c4b6191"
 desc = "Mathematica syntax for Symata"
 authors = ["John Lapeyre"]
 license = "MIT"
-version = "0.6.0-DEV"
+version = "0.6.0"
 
 [deps]
 PythonCall = "6099a3de-0909-46bc-b1f4-468b9a2dfc0d"
