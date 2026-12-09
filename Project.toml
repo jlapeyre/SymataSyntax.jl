@@ -1,0 +1,22 @@
+name = "SymataSyntax"
+uuid = "ab9337c0-a3bb-11ea-0074-71f06c4b6191"
+desc = "Mathematica syntax for Symata"
+authors = ["John Lapeyre"]
+license = "GPL-3.0-or-later"
+version = "0.6.0-DEV"
+
+[deps]
+PythonCall = "6099a3de-0909-46bc-b1f4-468b9a2dfc0d"
+Symata = "a906b1d5-d016-55c4-aab3-8a20cba0db2a"
+
+[compat]
+PythonCall = "0.9"
+Symata = "0.6"
+Test = "1"
+julia = "1.10"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

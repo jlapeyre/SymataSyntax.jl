@@ -1,22 +1,35 @@
+"""
+    SymataSyntax
+
+Mathematica syntax for Symata. Input is parsed, and output formatted, by the Python
+package Mathics3; Symata does all evaluation.
+
+From Symata: `MmaSyntax()`, `GetMma(fname)`, `Mathics()`.
+From Julia: [`mmasyntax_REPL`](@ref), [`mathics_REPL`](@ref),
+[`mathics_read_evaluate_single_line`](@ref), [`symata_expr_to_mma_string`](@ref).
+"""
+# Symata's `__init__` evaluates code into module Symata (`@eval` in `init_sympy` and
+# `populate_rewrite_dict`, Symata 0.6.0). Julia forbids that while precompiling a package that
+# depends on Symata, so this package cannot be precompiled until Symata changes.
+__precompile__(false)
+
 module SymataSyntax
 
-using Symata
-using PyCall
-using Conda
+using Symata: Symata, Mxpr, mxpr, mhead, margs
+import Symata: AbstractEvaluateOptions, simple, maybe_print_Out_label
+using PythonCall: PythonCall, Py, pynew, pycopy!, pyimport, pyconvert, pyisinstance, pyis,
+                  pytruth, pyhasattr, pycontains, pybuiltins, pystr, pytype, PyException
 
-import Symata: AbstractEvaluateOptions,
-    simple, isinteractive, do_we_print_outstring, get_line_number, Null, isymata_mode, isymata_mma_mode
-
-export mathics_REPL, mmasyntax_REPL, mathics_read_evaluate_single_line, symata_expr_to_mma_string
+export mmasyntax_REPL, mathics_REPL, mathics_read_evaluate_single_line, symata_expr_to_mma_string
 
 include("version.jl")
 include("mathics.jl")
+include("translate.jl")
+include("repl.jl")
+include("files.jl")
 
 function __init__()
     init_mathics()
-    if isymata_mode()  ## Enter Mma syntax mode by default if we are in Jupyter
-        isymata_mma_mode(true)
-    end
 end
-        
+
 end # module SymataSyntax

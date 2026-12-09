@@ -2,3 +2,7 @@
 *.jl.*.cov
 *.jl.mem
 *.pyc
+__pycache__/
+Manifest.toml
+.CondaPkg/
+LocalPreferences.toml
