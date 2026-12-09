@@ -23,7 +23,7 @@ unchanged: I used the registered Symata 0.6.0.
 - From Symata, `MmaSyntax()`, `Mathics()` and `GetMma()` still fail as described in Section 2.3.
   They need Phase 2.
 - Tests: 58 tests pass on Julia 1.10.12, 1.12.7 and 1.13.4. CondaPkg supplied Python 3.14.10,
-  Mathics3 10.0.1 and SymPy 1.14.0. They also pass on 1.13.4 with your venv `~/venvs/symata`
+  Mathics3 10.0.1 and SymPy 1.14.0. They also pass on 1.13.4 with a separate Python venv
   (Python 3.13.11, SymPy 1.14.0). Mathics3 10.0.1 is now installed there with pip, which added
   packages and changed none.
 - Load times on Julia 1.13:
@@ -95,7 +95,8 @@ Decisions 6–8 are still open.
 
 The user's decisions are in the status section below. In order:
 
-1. **Release 0.6.0, on Mathics3.**
+1. **Release 0.6.0, on Mathics3.** All done on 2026-12-08 except the push, the tag and the
+   registration, which come last (see the end of the status section).
    - Add the workaround of `symata-changes.md` Section 5 to SymataSyntax's `__init__`, with
      tests. It needs no change to Symata. Then `MmaSyntax()`, `GetMma()` and `Mathics()` work
      from Symata, after `using Symata, SymataSyntax`.
