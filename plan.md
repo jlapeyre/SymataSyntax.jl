@@ -113,7 +113,11 @@ environment.
 
 The user's decisions are in the status section below. Remaining work, in order:
 
-1. ~~**Release 0.6.0, on Mathics3.**~~ Done. What it included:
+1. ~~**Release 0.6.0, on Mathics3.**~~ Done. After the release, the user ran `MmaSyntax()` in
+   a fresh environment without `using SymataSyntax`, and got Symata's "Cannot load ... into
+   module Symata" error. That is the expected limitation of the workaround: SymataSyntax must be
+   loaded first. Only the Symata fix (`symata-changes.md`, Section 1) lets `MmaSyntax()` load it.
+   The README now says this prominently. What the release included:
    - Add the workaround of `symata-changes.md` Section 5 to SymataSyntax's `__init__`, with
      tests. It needs no change to Symata. Then `MmaSyntax()`, `GetMma()` and `Mathics()` work
      from Symata, after `using Symata, SymataSyntax`.
@@ -125,8 +129,8 @@ The user's decisions are in the status section below. Remaining work, in order:
      LapeyreRegistry with LocalRegistry.jl, using the `https://` repository URL. Push the registry.
 2. **Symata.** The user takes `symata-changes.md` to the agents working on Symata. Never change
    Symata from here.
-3. **0.7: a parser and printer written in Julia, on Mathics3-Scanner.** I checked this on
-   2026-12-08.
+3. **On hold** (the user, 2026-12-08: "forget about it for the time being"). **0.7: a parser
+   and printer written in Julia, on Mathics3-Scanner.** I checked this on 2026-12-08.
    - Mathics3-Scanner 10.0.1, the latest release (7 May 2026), has no parser.
    - It has a tokenizer: `mathics_scanner.tokeniser.Tokeniser(feeder)`, with
      `mathics_scanner.feed.SingleLineFeeder(text, container)`. For
