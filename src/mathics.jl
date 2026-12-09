@@ -100,7 +100,8 @@ mathics_version() = pyconvert(String, mathics.__version__)
     MathicsREPL
 
 the Mathics3 objects for one session: `definitions` (with the builtins), `shell` (reads
-lines from the terminal) and `output` (collects messages, which `print_messages` prints).
+lines from the terminal, a `symatapy.PromptFeeder`) and `output` (keeps messages, which
+`print_messages` prints).
 """
 struct MathicsREPL
     definitions::Py
@@ -110,17 +111,21 @@ end
 
 function MathicsREPL()
     definitions = py_Definitions(add_builtin=true)
-    shell = symatapy.TerminalShell(definitions)
-    output = symatapy.CollectOutput()
+    shell = symatapy.PromptFeeder(definitions)
+    output = symatapy.MessageCollector()
     return MathicsREPL(definitions, shell, output)
 end
 
 """
-    new_evaluation(repl::MathicsREPL)
+    new_evaluation(repl::MathicsREPL; echo=false)
 
-return a new Mathics3 `Evaluation` for `repl`. Its messages go to `repl.output`.
+return a new Mathics3 `Evaluation` for `repl`. Its messages go to `repl.output`, or with
+`echo=true` are printed at once by Python.
 """
-new_evaluation(repl::MathicsREPL) = py_Evaluation(repl.definitions, output=repl.output)
+function new_evaluation(repl::MathicsREPL; echo::Bool=false)
+    output = echo ? symatapy.MessageCollector(echo=true) : repl.output
+    return py_Evaluation(repl.definitions, output=output)
+end
 
 """
     print_messages(repl::MathicsREPL, io::IO=stdout)

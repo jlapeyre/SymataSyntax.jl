@@ -2,7 +2,7 @@ name = "SymataSyntax"
 uuid = "ab9337c0-a3bb-11ea-0074-71f06c4b6191"
 desc = "Mathematica syntax for Symata"
 authors = ["John Lapeyre"]
-license = "GPL-3.0-or-later"
+license = "MIT"
 version = "0.6.0-DEV"
 
 [deps]

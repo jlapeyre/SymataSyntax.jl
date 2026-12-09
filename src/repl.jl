@@ -1,3 +1,54 @@
+#### Shared by the two shells
+
+is_python_exception(e, name::Symbol) =
+    e isa PyException && pyisinstance(e.v, getproperty(pybuiltins, name))
+
+is_interrupt(e) = e isa InterruptException || is_python_exception(e, :KeyboardInterrupt)
+
+function report_error(e, io::IO=stderr)
+    printstyled(io, "ERROR: "; color=:red, bold=true)
+    showerror(io, e)
+    println(io)
+    return nothing
+end
+
+# Before each input, tell a terminal feeder (a `symatapy.PromptFeeder`) the number to show in
+# the prompt. Other feeders, for example in the tests, have no prompt.
+function begin_input(feeder::Py, n::Integer)
+    pyhasattr(feeder, "begin_input") && feeder.begin_input(n)
+    return nothing
+end
+
+"""
+    read_query(repl::MathicsREPL, feeder::Py, io::IO)
+
+read and parse one input from the Mathics3 line feeder `feeder`. Return the Mathics3
+expression, or Python `None` for an empty input or a syntax error. Return `:eof` at the end
+of input (ctrl-d), and `:continue` after an interrupt or an error. Mathics3 messages are printed
+to `io`.
+"""
+function read_query(repl::MathicsREPL, feeder::Py, io::IO)
+    try
+        return new_evaluation(repl).parse_feeder(feeder)
+    catch e
+        is_python_exception(e, :EOFError) && return :eof
+        # Julia delivers a ctrl-c pressed at the prompt only after Python returns the line.
+        is_interrupt(e) ? println(io, "Interrupted: the input was discarded") : report_error(e)
+        return :continue
+    finally
+        print_messages(repl, io)
+    end
+end
+
+# Print `label`, then `text` with its continuation lines aligned under its first line, then
+# an empty line.
+function print_labeled(io::IO, label::AbstractString, text::AbstractString)
+    printstyled(io, label; color=:blue)
+    println(io, replace(text, "\n" => "\n" * " "^textwidth(label)))
+    println(io)
+    return nothing
+end
+
 #### The Mathematica-syntax shell: Mathics3 parses and formats, Symata evaluates
 
 """
@@ -11,18 +62,6 @@ struct EvaluateMmaSyntax <: AbstractEvaluateOptions end
 simple(::EvaluateMmaSyntax) = false
 # The shell prints the `Out[n]= ` label itself, with the result.
 maybe_print_Out_label(::EvaluateMmaSyntax) = nothing
-
-is_python_exception(e, name::Symbol) =
-    e isa PyException && pyisinstance(e.v, getproperty(pybuiltins, name))
-
-is_interrupt(e) = e isa InterruptException || is_python_exception(e, :KeyboardInterrupt)
-
-function report_error(e, io::IO=stderr)
-    printstyled(io, "ERROR: "; color=:red, bold=true)
-    showerror(io, e)
-    println(io)
-    return nothing
-end
 
 """
     parse_next(repl::MathicsREPL, feeder::Py; io::IO=stdout)
@@ -50,9 +89,7 @@ function print_result(repl::MathicsREPL, res, n::Integer, io::IO)
         println(io)
         return nothing
     end
-    # Align continuation lines with the first, as Mathics3 does.
-    println(io, label, replace(text, "\n" => "\n" * " "^length(label)))
-    println(io)
+    print_labeled(io, label, text)
     return nothing
 end
 
@@ -65,18 +102,15 @@ result. Return `:eof` at the end of input (ctrl-d), `:exit` after `ExitMathics[]
 """
 function mma_repl_step(repl::MathicsREPL, feeder::Py; io::IO=stdout)
     n = Symata.get_line_number()
-    is_shell = pyhasattr(feeder, "set_inputno")
-    is_shell && feeder.set_inputno(n)
+    begin_input(feeder, n)
     flush(io)
+    query = read_query(repl, feeder, io)
+    query isa Symbol && return query
     ex = try
-        parse_next(repl, feeder; io)
+        mathics_to_symata(query)
     catch e
-        is_python_exception(e, :EOFError) && return :eof
-        # Julia delivers a ctrl-c pressed at the prompt only after Python returns the line.
-        is_interrupt(e) ? println(io, "Interrupted: the input was discarded") : report_error(e)
+        report_error(e)
         return :continue
-    finally
-        is_shell && feeder.reset_lineno()
     end
     ex === nothing && return :continue
     ex isa Mxpr && mhead(ex) === :ExitMathics && return :exit
@@ -111,18 +145,60 @@ end
 
 #### The Mathics3 shell: independent of Symata
 
+# Print the result of a Mathics3 evaluation (a `mathics.core.evaluation.Result`).
+function print_mathics_result(result::Py, io::IO)
+    text = result.result   # the formatted result, or None for Null
+    pyis(text, pybuiltins.None) && return nothing
+    s = pyconvert(String, pystr(text))
+    if pyisinstance(result.last_eval, py_String)   # Show a string with quotes.
+        s = string('"', replace(s, '\\' => "\\\\", '"' => "\\\""), '"')
+    end
+    n = pyconvert(Int, result.line_no)
+    form = result.form     # for example "TeXForm", after `expr // TeXForm`
+    label = pyis(form, pybuiltins.None) ? "Out[$n]= " : "Out[$n]//$(pyconvert(String, form))= "
+    print_labeled(io, label, s)
+    return nothing
+end
+
+"""
+    mathics_repl_step(repl::MathicsREPL, feeder::Py; io::IO=stdout)
+
+read one input from `feeder`, evaluate it with Mathics3 and print the result. Return `:eof`
+at the end of input (ctrl-d), `:exit` after `Quit[]` or `Exit[]`, and `:continue` otherwise.
+Messages and `Print` output are printed during the evaluation.
+"""
+function mathics_repl_step(repl::MathicsREPL, feeder::Py; io::IO=stdout)
+    begin_input(feeder, pyconvert(Int, repl.definitions.get_line_no()) + 1)
+    flush(io)
+    query = read_query(repl, feeder, io)
+    query isa Symbol && return query
+    pyis(query, pybuiltins.None) && return :continue
+    result = try
+        new_evaluation(repl; echo=true).evaluate(query)
+    catch e
+        is_python_exception(e, :SystemExit) && return :exit   # Quit[] and Exit[]
+        is_interrupt(e) ? println(io, "Interrupted") : report_error(e)
+        return :continue
+    end
+    print_mathics_result(result, io)
+    return :continue
+end
+
 """
     mathics_REPL()
 
 enter the Mathics3 shell. Evaluation is done by Mathics3, and is independent of Symata:
 variables set in one are not seen by the other.
 
-Type `ctrl-d` to leave the shell. The Symata command `Mathics()` calls this function.
+Type `ctrl-d`, `Quit[]` or `Exit[]` to leave the shell. The Mathics3 session continues: its
+definitions are kept for the next `mathics_REPL()`. The Symata command `Mathics()` calls this
+function.
 """
 function mathics_REPL()
     repl = mathics_repl()
-    flush(stdout)
-    symatapy.mathics_shell(repl.shell)
+    while mathics_repl_step(repl, repl.shell) === :continue
+    end
+    println()
     return nothing
 end
 
@@ -140,12 +216,14 @@ julia> mathics_read_evaluate_single_line("MathMLForm[Table[i, {i,3}]]")
 """
 function mathics_read_evaluate_single_line(s::AbstractString)
     repl = mathics_repl()
-    result = try
-        symatapy.read_and_evaluate(new_evaluation(repl), s)
+    evaluation = new_evaluation(repl)
+    text = try
+        query = evaluation.parse(String(s))
+        pyis(query, pybuiltins.None) ? query : evaluation.evaluate(query).result
     finally
         print_messages(repl)
     end
-    return pyis(result, pybuiltins.None) ? nothing : pyconvert(String, result)
+    return pyis(text, pybuiltins.None) ? nothing : pyconvert(String, pystr(text))
 end
 
 ## This wrapper allows printing in Jupyter without quotes.
