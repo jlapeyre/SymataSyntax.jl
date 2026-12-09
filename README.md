@@ -1,45 +1,39 @@
 # SymataSyntax
 
+[![CI](https://github.com/jlapeyre/SymataSyntax.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/jlapeyre/SymataSyntax.jl/actions/workflows/CI.yml)
+
 Mathematica syntax for [Symata](https://github.com/jlapeyre/Symata.jl).
 
-SymataSyntax lets you type input and read output in Mathematica syntax, while
-[Symata](https://github.com/jlapeyre/Symata.jl) does all the evaluation. It uses the Python package
-[Mathics3](https://mathics.org) to parse the input and to format the output.
+With SymataSyntax you type input and read output in Mathematica syntax, while Symata does all the
+evaluation. The Python package [Mathics3](https://mathics.org) parses the input and formats the
+output.
 
-It provides:
+SymataSyntax provides:
 
-- a Mathematica-syntax shell, which shares its state with Symata;
+- a Mathematica-syntax mode in Symata, which shares Symata's state;
 - reading and evaluating Mathematica-syntax files;
 - a Mathics3 shell, in which Mathics3 itself evaluates, independently of Symata.
 
-SymataSyntax and Symata are unrelated to Mathematica and the Wolfram Language. They are not
+SymataSyntax and Symata are unrelated to Mathematica and the Wolfram Language, and are not
 supported by Wolfram Research in any way. Only the syntax is shared.
-
-## Status
-
-Version 0.6.0 is in development. It works with Julia 1.10 and later, Symata 0.6, and Mathics3
-10. The functions below work from Julia.
-
-The Symata commands `MmaSyntax()`, `GetMma()` and `Mathics()` do not work yet: Symata 0.6.0
-cannot load SymataSyntax. The Mathematica-syntax mode in Jupyter is also not working yet. See
-[plan.md](plan.md) for the state of the work.
 
 ## Installation
 
-SymataSyntax is not registered. Install it, and Symata, like this:
+SymataSyntax requires Julia 1.10 or later and Symata 0.6. It is registered in
+[LapeyreRegistry](https://github.com/jlapeyre/LapeyreRegistry). Symata is registered in Julia's
+General registry. In Julia's package mode (type `]`):
 
-```julia
-julia> import Pkg
+```
+pkg> registry add https://github.com/jlapeyre/LapeyreRegistry
 
-julia> Pkg.add("Symata")
-
-julia> Pkg.add(url="https://github.com/jlapeyre/SymataSyntax.jl")
+pkg> add Symata SymataSyntax
 ```
 
-SymataSyntax calls Python through [PythonCall](https://github.com/JuliaPy/PythonCall.jl), as
-Symata does. By default, the first `using SymataSyntax` installs Python, SymPy and Mathics3 in
-a private Conda environment, through [CondaPkg](https://github.com/JuliaPy/CondaPkg.jl). This is
-a large download: Mathics3 also brings NumPy, SciPy and other packages.
+Like Symata, SymataSyntax calls Python through
+[PythonCall](https://github.com/JuliaPy/PythonCall.jl). By default, the first
+`using SymataSyntax` installs Python, SymPy and Mathics3 in a private Conda environment, through
+[CondaPkg](https://github.com/JuliaPy/CondaPkg.jl). This is a large download: Mathics3 brings
+NumPy, SciPy and other packages.
 
 If you use your own Python instead (by setting `JULIA_CONDAPKG_BACKEND=Null` and
 `JULIA_PYTHONCALL_EXE`), install Mathics3 into it:
@@ -48,86 +42,96 @@ If you use your own Python instead (by setting `JULIA_CONDAPKG_BACKEND=Null` and
 python -m pip install Mathics3 packaging
 ```
 
-## Use
+## Use from Symata
 
-Load both packages:
+Load both packages. Then type `=` at the `julia>` prompt to enter Symata mode.
 
 ```julia
 julia> using Symata, SymataSyntax
 ```
 
-### The Mathematica-syntax shell
+### Mathematica-syntax mode
 
-`mmasyntax_REPL()` starts a shell that reads and prints Mathematica syntax. Symata evaluates
-the input, and its state is shared with Symata's own mode. Type `ctrl-d` to return to Julia.
+`MmaSyntax()` enters Mathematica-syntax mode. Symata evaluates the input, so values set in one
+mode are seen in the other. Type `ctrl-d` to return to Symata mode.
 
 ```
-julia> mmasyntax_REPL()
-In[1]:= ex = Table[x^i, {i, 1, 5}]
-Out[1]= {x, x ^ 2, x ^ 3, x ^ 4, x ^ 5}
+symata 1> a = 2
+Out(1) = 2
 
-In[2]:= Integrate[Sin[x]^2, x]
-Out[2]= x / 2 - Cos[x] Sin[x] / 2
+symata 2> MmaSyntax()
+In[2]:= Expand[(a + x)^2]
+Out[2]= 4 + 4 x + x ^ 2
 
-In[3]:=                  (type ctrl-d here)
+In[3]:= ex = Table[x^i, {i, 1, 5}]
+Out[3]= {x, x ^ 2, x ^ 3, x ^ 4, x ^ 5}
 
-julia>                   (type = to enter Symata mode)
+In[4]:=                  (type ctrl-d)
 
-symata 3> ex
-Out(3) = [x,x^2,x^3,x^4,x^5]
+symata 4> ex
+Out(4) = [x,x^2,x^3,x^4,x^5]
 ```
 
-The shell has line editing, history, and completion of names with the TAB key. To continue an
-expression on the next line, leave it incomplete; an empty line ends the input. You can leave
-and enter the shell as often as you like.
+The mode has line editing, history, and completion of names with the TAB key. To continue an
+expression on the next line, leave it incomplete. An empty line ends the input.
 
 ### Files
 
-`SymataSyntax.read_file` reads a file of Mathematica-syntax expressions and evaluates each one
-with Symata. It returns the value of the last expression.
-
-```julia
-julia> SymataSyntax.read_file("myfile.m")
-```
-
-### Translating expressions
-
-`symata_expr_to_mma_string` formats a Symata expression in Mathematica syntax:
-
-```julia
-julia> symata_expr_to_mma_string(Symata.symparseeval("Integrate(x^2, x)"))
-"x ^ 3 / 3"
-```
+`GetMma("file.m")` reads a file of Mathematica-syntax expressions, evaluates each one with
+Symata, and returns the value of the last one.
 
 ### The Mathics3 shell
 
-`mathics_REPL()` starts a Mathics3 shell. Here Mathics3 does the evaluation. It is independent of
-Symata: a variable set in one is not seen by the other. Type `ctrl-d`, `Quit[]` or `Exit[]` to
-return to Julia. The Mathics3 session keeps its definitions for the next `mathics_REPL()`.
+`Mathics()` enters a Mathics3 shell. Here Mathics3 does the evaluation, independently of Symata:
+a variable set in one is not seen by the other. Type `ctrl-d`, `Quit[]` or `Exit[]` to return.
+The Mathics3 session keeps its definitions for the next time.
 
 ```
-julia> mathics_REPL()
+symata 5> Mathics()
 In[1]:= Integrate[Sin[x]^2, x]
 Out[1]= x / 2 - Sin[2 x] / 4
 ```
 
-`mathics_read_evaluate_single_line` evaluates one expression in the same Mathics3 session, and
-returns the result as a string:
+## Use from Julia
+
+| Function | Does |
+|:---------|:-----|
+| `mmasyntax_REPL()` | Mathematica-syntax mode, like `MmaSyntax()` |
+| `SymataSyntax.read_file("file.m")` | read a file, like `GetMma` |
+| `mathics_REPL()` | the Mathics3 shell, like `Mathics()` |
+| `symata_expr_to_mma_string(ex)` | format a Symata expression in Mathematica syntax |
+| `mathics_read_evaluate_single_line(s)` | evaluate the string `s` with Mathics3, and return the result as a string |
 
 ```julia
+julia> symata_expr_to_mma_string(Symata.symparseeval("Integrate(x^2, x)"))
+"x ^ 3 / 3"
+
 julia> mathics_read_evaluate_single_line("Integrate[Sin[x]^2, x]")
 "x / 2 - Sin[2 x] / 4"
 ```
 
 ## Known problems
 
-- Press `ctrl-c` only once at a prompt. A single `ctrl-c` takes effect when you press Enter: the
-  line is discarded. Pressing `ctrl-c` several times in quick succession can crash Julia.
+- Press `ctrl-c` only once at a prompt. It takes effect when you press Enter: the line is
+  discarded. Pressing `ctrl-c` several times quickly can crash Julia.
 - A computation in the Mathics3 shell cannot be interrupted.
-- Each `using SymataSyntax` prints a few lines about skipping precompilation. Symata 0.6.0 does
-  not allow packages that depend on it to be precompiled.
 - Output uses the Unicode characters of Mathics3 for some operators. For example, a rule prints as
   `x ⇾ 1`.
+- Each `using SymataSyntax` prints a few lines about skipping precompilation, because Symata 0.6
+  does not allow packages that depend on it to be precompiled.
+- Mathematica syntax in Jupyter does not work yet.
+- `VersionInfo()` in Symata cannot show the version of Mathics3.
+
+The last three need changes in Symata, described in [symata-changes.md](symata-changes.md).
+[plan.md](plan.md) records the state of development and the plans: next, a parser written in
+Julia, so that the large Mathics3 package becomes optional.
+
+## How it works with Symata 0.6
+
+Symata 0.6 tries to load SymataSyntax in a way that current Julia does not allow. So, when
+SymataSyntax is loaded, it connects itself to Symata (`SymataSyntax.connect_to_symata()`).
+This changes only Symata's state in the running session, not Symata's files. This is why
+`using SymataSyntax` must come before `MmaSyntax()`.
 
 ## Acknowledgments
 
