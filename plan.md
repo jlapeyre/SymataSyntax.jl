@@ -413,7 +413,9 @@ After Phase 1 the package works from Julia, before any change to Symata.
 
 ## 6. Phase 2: changes in Symata
 
-These go in `../Symata`, on a branch, followed by a Symata release (0.6.1 or 0.7.0).
+These go in `../Symata`, on a branch, followed by a Symata release (0.6.1 or 0.7.0). Not by
+me: you asked me not to change Symata. [symata-changes.md](symata-changes.md) describes them
+for whoever does. It also describes a workaround in SymataSyntax that needs no change to Symata.
 
 1. In `src/alternate_syntax.jl`, replace `@eval using SymataSyntax` with:
    ```julia
