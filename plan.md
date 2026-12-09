@@ -91,6 +91,48 @@ Decisions 6–8 are still open.
   GPL, and that Mathics3 is a GPL dependency installed separately.
 - Tests: 65 pass.
 
+## Next steps (2026-12-08, for a fresh session)
+
+The user's decisions are in the status section below. In order:
+
+1. **Release 0.6.0, on Mathics3.**
+   - Add the workaround of `symata-changes.md` Section 5 to SymataSyntax's `__init__`, with
+     tests. It needs no change to Symata. Then `MmaSyntax()`, `GetMma()` and `Mathics()` work
+     from Symata, after `using Symata, SymataSyntax`.
+   - Version 0.6.0. `SYMATASYNTAX_VERSION` read from Project.toml.
+   - Delete `REQUIRE`, `.travis.yml`, `appveyor.yml` and `.codecov.yml`. Add GitHub Actions CI.
+   - README: the Symata commands work after `using SymataSyntax`; install from LapeyreRegistry.
+   - `symata-changes.md`: say that 0.6.0 has the workaround.
+   - Push `master` (the user approved this for the release). Tag `v0.6.0`. Register in
+     LapeyreRegistry with LocalRegistry.jl, using the `https://` repository URL. Push the registry.
+2. **Symata.** The user takes `symata-changes.md` to the agents working on Symata. Never change
+   Symata from here.
+3. **0.7: a parser and printer written in Julia, on Mathics3-Scanner.** I checked this on
+   2026-12-08.
+   - Mathics3-Scanner 10.0.1, the latest release (7 May 2026), has no parser.
+   - It has a tokenizer: `mathics_scanner.tokeniser.Tokeniser(feeder)`, with
+     `mathics_scanner.feed.SingleLineFeeder(text, container)`. For
+     `f[x_] := x^2 + 3/4 // N; #1 & /@ {2.5`20, "s"}` it gives tokens like
+     `Symbol:f OpenSquare Pattern:x_ CloseSquare SetDelayed Symbol:x Power Number:2 Plus …
+     Postfix Symbol:N Semicolon Slot:#1 Function Map OpenCurly Number:2.5`20 RawComma String:"s"`.
+   - It has tables. In `data/operators.json`, the keys include `flat-binary-operators`,
+     `left-binary-operators`, `right-binary-operators`, `non-associative-binary-operators`,
+     `prefix-operators`, `postfix-operators`, `ternary-operators`, `operator-precedences` and
+     `operator-to-string`. There are also named-character tables.
+   - Its runtime dependencies are PyYAML, chardet and click. It is GPL-3.0-or-later; use it only
+     as a dependency.
+   - Mathics3's parser is `mathics/core/parser/parser.py`: 1,472 lines, GPL, building an AST in
+     `ast.py`. Do not port it, which would make our code GPL. Write original code from the
+     grammar and the tables.
+   - Load time: importing the scanner takes 0.02 s. Importing Mathics3 and loading its builtins
+     takes 1.2 s, and each `Definitions` 0.8 s more.
+   - Plan:
+     - parse directly to Symata expressions (`Mxpr`);
+     - test against the current Mathics3 path on many inputs, comparing the results;
+     - then write a printer for Mathematica syntax;
+     - then make Mathics3 optional, needed only for `mathics_REPL()`.
+4. Phase 4 items (Section 8) and the Ctrl-C problems (Section 10; a Julia REPL mode, Phase 5).
+
 ## Summary
 
 SymataSyntax gives Symata a Mathematica-syntax front end:
