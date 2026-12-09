@@ -2,8 +2,82 @@
 
 Written 2026-12-08. I read this repository, the local Symata checkout (`../Symata`: version
 0.6.0 plus 19 unreleased commits) and the source of Mathics3 10.0.1. I also ran some tests in
-a scratch environment outside this repository (Appendix C). This file is the only change made to
-the repository.
+a scratch environment outside this repository (Appendix C). When I wrote it, this file was the
+only change made to the repository.
+
+## Status, 2026-12-08: Phases 0 and 1 are done
+
+Work is on branch `pythoncall`, merged into `master` with `--no-ff`. Nothing is pushed. Symata is
+unchanged: I used the registered Symata 0.6.0.
+
+**Phase 0.**
+
+- The uncommitted 2020 change to `src/mathics.jl` (an `add_builtin` experiment) is saved in
+  `stash@{0}`, not discarded. Drop it with `git stash drop` if you agree.
+- Branch `pythoncall` starts from `upgrade`. This plan is committed.
+
+**Phase 1.** I did steps 1–10 of Section 5.
+
+- From Julia, these work: `mmasyntax_REPL()`, `mathics_REPL()`,
+  `mathics_read_evaluate_single_line`, `symata_expr_to_mma_string` and `read_file`.
+- From Symata, `MmaSyntax()`, `Mathics()` and `GetMma()` still fail as described in Section 2.3.
+  They need Phase 2.
+- Tests: 58 tests pass on Julia 1.10.12, 1.12.7 and 1.13.4. CondaPkg supplied Python 3.14.10,
+  Mathics3 10.0.1 and SymPy 1.14.0. They also pass on 1.13.4 with your venv `~/venvs/symata`
+  (Python 3.13.11, SymPy 1.14.0). Mathics3 10.0.1 is now installed there with pip, which added
+  packages and changed none.
+- Load times on Julia 1.13:
+  - `using Symata`: 2.4 s.
+  - `using SymataSyntax`: 2.8 s more.
+  - Each of the two Mathics3 sessions: 0.6–0.8 s, on first use.
+- Manual checks in a terminal (tmux, Julia 1.13). These work:
+  - Mma shell:
+    - multi-line input;
+    - an empty line;
+    - a syntax-error message;
+    - `f[x_] := x^2`, then `f[3]`;
+    - `%`;
+    - arrow-key history;
+    - TAB completion;
+    - Ctrl-D to leave;
+    - Ctrl-C during a Symata computation.
+  - Mathics shell:
+    - independence from Symata;
+    - `Print`;
+    - recursion to `f[400]`;
+    - `Quit[]` and `Exit[]`, which return to Julia; the Mathics3 session keeps its definitions.
+  - Ctrl-C at a prompt, and in the Mathics shell, has problems (Section 10).
+
+Findings:
+
+1. **SymataSyntax cannot be precompiled.** Symata 0.6.0's `__init__` evaluates code into module
+   Symata: `@eval pycopy!(...)` in `init_sympy`, and `@eval` in `populate_rewrite_dict`. Julia
+   forbids this while it precompiles any package that depends on Symata ("Evaluation into the
+   closed module `Symata` breaks incremental compilation"). So SymataSyntax is
+   `__precompile__(false)`, and each `using SymataSyntax` prints three `Info` lines about skipping
+   precompilation. This needs a fix in Symata, now Phase 2 step 8.
+2. **Ctrl-C** (Section 10):
+   - At the Mma prompt, Ctrl-C discards the line, but only when you press Enter.
+   - Five quick Ctrl-C at a prompt crash Julia.
+   - In the Mathics shell, Ctrl-C has no immediate effect.
+3. **Python environment.** `JULIA_CONDAPKG_BACKEND=Null` with `JULIA_PYTHONCALL_EXE` pointing to a
+   venv makes PythonCall use that venv, so Mathics3 must be installed there
+   (`python -m pip install Mathics3 packaging`). Otherwise `using SymataSyntax` fails, with a
+   message saying how to fix it. Without these variables, CondaPkg installs Python and Mathics3 in
+   `.CondaPkg/`.
+4. Symata's `trysymataevaluate` prints every error with `println(e)` and then rethrows it. For
+   errors other than interrupts, the Mma shell prints the error again in full, with `showerror`.
+5. In the Mma shell and the single-line functions, Julia now prints Mathics3's messages. The Mathics
+   shell still prints them from Python.
+
+Decisions (Section 11): I followed the recommended choices for 1–5:
+
+- 1: the change is stashed, not discarded.
+- 4: I kept Python readline for Phase 1. After the Ctrl-C tests, I recommend the Julia REPL mode
+  (Section 10).
+- 5: the license field is GPL-3.0-or-later.
+
+Decisions 6–8 are still open.
 
 ## Summary
 
@@ -362,6 +436,13 @@ These go in `../Symata`, on a branch, followed by a Symata release (0.6.1 or 0.7
 6. Update the Mathematica-syntax items in Symata's `dev/plan.md` and `dev/bugsandtodo.md`.
 7. List in Symata's `dev/core.md` the internals that SymataSyntax uses (Appendix A.3), so that a
    Symata refactor does not break it unnoticed.
+8. Let packages that depend on Symata be precompiled (found in Phase 1). Symata's `__init__` must
+   not evaluate code into module Symata:
+   - In `init_sympy`, replace `@eval pycopy!($(Symbol("sympy_", s)), sympy.$s)` with
+     `pycopy!(getfield(@__MODULE__, Symbol("sympy_", s)), getproperty(sympy, s))`.
+   - In `populate_rewrite_dict`, likewise avoid `@eval`.
+
+   Then remove `__precompile__(false)` from SymataSyntax.
 
 ## 7. Phase 3: minimal cleanups
 
@@ -448,8 +529,8 @@ I expect these; confirm each by testing.
 - TAB completion in the Mma shell offers Mathics' names. Make it offer Symata's.
 - The Mma shell keeps no history file. (Mathics' own shell uses `~/.config/Mathics3/history`.)
 - Ctrl-C (see Section 10).
-- Python prints Mathics' messages, such as syntax errors. In Jupyter, route them through Julia
-  instead.
+- Mathics' messages, such as syntax errors: Julia prints them in the Mma shell and in the
+  single-line functions (done in Phase 1). Check that they appear in Jupyter.
 - `ExitMathics` is an undocumented way out of the Mma shell. Document it or remove it.
 - Load `symatapy` by its file path (with `importlib`), instead of adding `pysrc` to `sys.path`
   under a generic module name.
@@ -483,8 +564,31 @@ I expect these; confirm each by testing.
 - **Terminal and Ctrl-C.** Python's `input()` runs inside a Julia REPL evaluation. Embedded Python
   normally runs without its own SIGINT handler, so Ctrl-C at the Mma prompt goes to Julia. Julia
   cannot interrupt a blocked C call, and after repeated Ctrl-C it force-throws, possibly through
-  Python frames. I could not test this here, because it needs a terminal. If it misbehaves, read
-  lines in Julia instead (Phase 5).
+  Python frames.
+
+  Tested in Phase 1 (tmux, Julia 1.13):
+  - Mma shell, during a Symata computation: works. Symata prints `InterruptException()`, and the
+    shell continues.
+  - Mma shell, at the prompt: nothing visible happens, and the typed text stays. On Enter, Julia
+    delivers the interrupt, and the shell discards the line and prints "Interrupted: the input was
+    discarded".
+  - Mma shell, at the prompt, five quick Ctrl-C: Julia prints "WARNING: Force throwing a SIGINT"
+    and throws from inside Python's readline. Python then segfaults in `PyObject_Malloc`, and the
+    Julia session dies.
+  - Mathics shell: the whole loop runs in Python, so Ctrl-C at the prompt or during a computation
+    has no visible effect.
+    - A burst of Ctrl-C during a computation force-threw `InterruptException` out of the Python
+      call, which left the shell. Python still worked afterwards, but its state is not guaranteed.
+    - In another run, an `InterruptException` without the force warning ended the shell during a
+      computation. One earlier Ctrl-C at the prompt was pending at that time. I have not explained
+      this.
+
+  Fixes:
+  - Read lines in Julia: the REPL mode of Phase 5. That fixes Ctrl-C at both prompts. I now
+    recommend doing it soon after Phase 2.
+  - Interrupting a Mathics3 computation needs Python to raise `KeyboardInterrupt`. That would mean
+    forwarding Julia's interrupt to Python, for example with `PyErr_SetInterrupt`. This is
+    untested.
 - **stdout from two runtimes.** Python and Julia both write to file descriptor 1. When stdout is
   not a terminal (Jupyter, pipes), Python buffers its output, so text can appear late or out of
   order. Flush Python's stdout, or print only from Julia.
