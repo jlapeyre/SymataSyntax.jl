@@ -2,8 +2,8 @@
 
 This note is for whoever works on Symata. SymataSyntax does not change Symata.
 
-Written 2026-12-08 against Symata 0.6.0. The Symata files named here are the same on Symata's
-`master` at that date (commit 4110fa0).
+Written 2026-12-08 against Symata 0.6.0 and SymataSyntax 0.6.0. The Symata files named here are
+the same on Symata's `master` at that date (commit 4110fa0).
 
 ## Summary
 
@@ -15,7 +15,8 @@ Written 2026-12-08 against Symata 0.6.0. The Symata files named here are the sam
 4. **Symata internals** that SymataSyntax uses, so that a refactor does not break it unnoticed
    (Section 4).
 
-Until item 1 is done, SymataSyntax can work around it without any change to Symata (Section 5).
+SymataSyntax 0.6.0 works around item 1 without any change to Symata (Section 5). The fix in
+Symata is still the better solution. Section 5 says how the two interact.
 
 ## 1. Loading SymataSyntax
 
@@ -112,8 +113,8 @@ that depends on Symata and precompile it. Julia reports the first remaining `eva
 ## 3. Small fixes
 
 - `src/kernelstate.jl`, `VersionInfo`:
-  - It prints `SymataSyntax.SYMATASYNTAX_VERSION`. SymataSyntax will instead give its version
-    through Julia's `pkgversion`.
+  - It prints `SymataSyntax.SYMATASYNTAX_VERSION`. Since 0.6.0 that is correct: it comes from
+    SymataSyntax's Project.toml. Symata could also use `pkgversion(SymataSyntax)`.
   - `SymataSyntax.mathics.__version__` is now a Python object. `_vpad(...) * ` it fails, and it
     prints "mathics version unavailable". Use `SymataSyntax.mathics_version()`, which returns a
     `String`.
@@ -142,23 +143,35 @@ that depends on Symata and precompile it. Julia reports the first remaining `eva
 - Only for the workaround of Section 5: the global `symatasyntax_inited`, and the name
   `SymataSyntax` that `src/alternate_syntax.jl` uses.
 
-## 5. Workaround in SymataSyntax (no change to Symata)
+## 5. Workaround in SymataSyntax 0.6.0 (no change to Symata)
 
 `_init_symatasyntax()` runs `@eval using SymataSyntax` only while the global
 `symatasyntax_inited` is false. After that, Symata refers to the name `SymataSyntax` in its own
-module. So, when SymataSyntax is loaded, its `__init__` can:
+module. So, when SymataSyntax is loaded, its `__init__` calls `connect_to_symata()`
+(`src/connect.jl`), which does two things:
 
 - define the name `SymataSyntax` in module Symata: `Core.eval(Symata, :(const SymataSyntax = $SymataSyntax))`;
 - set `Symata.symatasyntax_inited = true`.
 
-This changes only Symata's state in the running session, not its files. I tested it with Symata
-0.6.0 on Julia 1.10 and 1.13: `MmaSyntax()`, `GetMma()`, `Mathics()` and `VersionInfo()` then
-work from Symata.
+This changes only Symata's state in the running session, not its files. It was tested with
+Symata 0.6.0 on Julia 1.10 and 1.13: `MmaSyntax()`, `GetMma()`, `Mathics()` and `VersionInfo()`
+work from Symata. SymataSyntax's tests check it, in the "Symata commands" test set.
+
+`connect_to_symata()` does nothing, and returns `false`:
+
+- while a package is being precompiled;
+- if Symata has no global `symatasyntax_inited`;
+- if Symata already has a name `SymataSyntax` for something other than this module.
 
 Limitations:
 
 - The user must load SymataSyntax first: `using Symata, SymataSyntax`.
-- It depends on two Symata internals (Section 4). A test in SymataSyntax should catch a change.
-- It must not run while a package is being precompiled. It must also not run if Symata defines
-  `SymataSyntax` itself, for example after the fix of Section 1.
+- It depends on two Symata internals (Section 4).
 - `VersionInfo()` still cannot print the Mathics3 version (Section 3).
+
+**When Symata gets the fix of Section 1,** remove the global `symatasyntax_inited`. SymataSyntax
+then sees that Symata loads it by itself, and `connect_to_symata()` does nothing. Do not define
+a different global named `SymataSyntax` in Symata. If the flag must stay, the workaround is
+harmless: it only sets the flag and defines `Symata.SymataSyntax` as the loaded module. Then,
+in a later SymataSyntax release, raise the `[compat]` entry for Symata and delete
+`src/connect.jl`.
