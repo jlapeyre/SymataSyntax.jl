@@ -4,7 +4,7 @@ using PythonCall: pytruth
 using Test
 
 import SymataSyntax: mmatosymata, symata_expr_to_mma_string, read_file, mma_repl,
-    mma_repl_step, py_MultiLineFeeder
+    mma_repl_step, mathics_repl, mathics_repl_step, py_MultiLineFeeder
 
 # Evaluate Mathematica-syntax input with Symata, and format the result in Mathematica syntax.
 function mma(s)
@@ -105,6 +105,31 @@ end
     @test mma("ssTestSum") == "6"
     @test read_file(joinpath(testfiles, "null_last.m")) === nothing
     @test mma("ssTestC") == "5"
+end
+
+@testset "Mathics3 shell" begin
+    repl = mathics_repl()
+    input = """
+        msTestA = 6;
+        msTestA + 1
+        "ab"
+        x // TeXForm
+        x +* 
+        Quit[]
+        notread
+        """
+    feeder = py_MultiLineFeeder(input, "test")
+    io = IOBuffer()
+    statuses = [mathics_repl_step(repl, feeder; io) for _ in 1:6]
+    out = String(take!(io))
+    @test statuses == [:continue, :continue, :continue, :continue, :continue, :exit]
+    @test occursin(r"Out\[\d+\]= 7\n", out)
+    @test occursin(r"Out\[\d+\]= \"ab\"\n", out)
+    @test occursin(r"Out\[\d+\]//TeXForm= x\n", out)
+    @test occursin("Syntax::sntxf", out)
+    @test !pytruth(feeder.empty())  # The line after Quit[] is not read
+    # The session continues after Quit[].
+    @test mathics_read_evaluate_single_line("msTestA") == "6"
 end
 
 @testset "Evaluate with Mathics3" begin
